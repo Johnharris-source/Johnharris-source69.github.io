@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Исследование когнитивных параметров субъекта В. — Journal of Applied Stupidology</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0e8;
+    --paper: #faf7f2;
+    --ink: #1a1208;
+    --accent: #8b1a1a;
+    --muted: #6b5e4e;
+    --border: #c8b89a;
+    --highlight: #fff3cd;
+    --grid: rgba(139, 119, 89, 0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background-color: var(--bg);
+    font-family: 'Source Serif 4', Georgia, serif;
+    color: var(--ink);
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* ── Фоновые паттерны ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, var(--grid) 0px, var(--grid) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, var(--grid) 0px, var(--grid) 1px, transparent 1px, transparent 40px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .bg-equations {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    opacity: 0.045;
+  }
+
+  .bg-equations span {
+    position: absolute;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: clamp(9px, 1vw, 13px);
+    color: var(--ink);
+    white-space: nowrap;
+    animation: drift linear infinite;
+  }
+
+  @keyframes drift {
+    from { transform: translateY(100vh); }
+    to   { transform: translateY(-120%); }
+  }
+
+  /* ── Шапка журнала ── */
+  .journal-header {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 28px 40px 18px;
+    border-bottom: 3px double var(--border);
+    background: var(--paper);
+  }
+
+  .journal-name {
+    font-family: 'IM Fell English', serif;
+    font-size: clamp(11px, 1.4vw, 14px);
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .journal-title {
+    font-family: 'IM Fell English', serif;
+    font-size: clamp(18px, 3vw, 28px);
+    font-style: italic;
+    color: var(--accent);
+    margin: 4px 0;
+  }
+
+  .journal-meta {
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    letter-spacing: .05em;
+  }
+
+  /* ── Основной контейнер ── */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 36px auto 60px;
+    padding: 0 24px;
+  }
+
+  /* ── Заголовок статьи ── */
+  .article-title {
+    font-family: 'IM Fell English', serif;
+    font-size: clamp(22px, 3.5vw, 36px);
+    line-height: 1.25;
+    text-align: center;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+
+  .article-subtitle {
+    font-family: 'Source Serif 4', serif;
+    font-size: clamp(13px, 1.6vw, 16px);
+    font-style: italic;
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .authors {
+    text-align: center;
+    font-size: 13px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .doi-line {
+    text-align: center;
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--border);
+    margin-bottom: 28px;
+  }
+
+  hr.divider {
+    border: none;
+    border-top: 1.5px solid var(--border);
+    margin: 20px 0;
+  }
+
+  /* ── Абстракт ── */
+  .abstract {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    padding: 20px 26px;
+    margin-bottom: 32px;
+    box-shadow: 2px 3px 12px rgba(0,0,0,.06);
+  }
+
+  .abstract h3 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .abstract p {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--ink);
+  }
+
+  /* ── ГЛАВНАЯ РАМКА с процентом ── */
+  .result-frame {
+    background: var(--paper);
+    border: 3px double var(--accent);
+    padding: 44px 32px;
+    text-align: center;
+    margin: 36px 0;
+    position: relative;
+    box-shadow: 0 0 0 8px var(--bg), 0 0 0 9px var(--border), 6px 8px 28px rgba(0,0,0,.12);
+    animation: pulseFrame 4s ease-in-out infinite;
+  }
+
+  @keyframes pulseFrame {
+    0%, 100% { box-shadow: 0 0 0 8px var(--bg), 0 0 0 9px var(--border), 6px 8px 28px rgba(0,0,0,.12); }
+    50%       { box-shadow: 0 0 0 8px var(--bg), 0 0 0 9px var(--accent),  6px 8px 40px rgba(139,26,26,.18); }
+  }
+
+  .result-frame::before, .result-frame::after {
+    content: '✦';
+    position: absolute;
+    font-size: 18px;
+    color: var(--accent);
+  }
+  .result-frame::before { top: 10px; left: 50%; transform: translateX(-50%); }
+  .result-frame::after  { bottom: 10px; left: 50%; transform: translateX(-50%); }
+
+  .result-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .result-number {
+    font-family: 'IM Fell English', serif;
+    font-size: clamp(80px, 18vw, 160px);
+    line-height: 1;
+    color: var(--accent);
+    text-shadow: 3px 4px 0px rgba(139,26,26,.15);
+    animation: countUp 2s cubic-bezier(.22,1,.36,1) forwards;
+  }
+
+  @keyframes countUp {
+    from { opacity: 0; transform: scale(.6) translateY(20px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .result-unit {
+    font-family: 'Source Serif 4', serif;
+    font-size: clamp(22px, 4vw, 38px);
+    font-style: italic;
+    color: var(--ink);
+    margin-top: 4px;
+  }
+
+  .result-caption {
+    font-size: 13px;
+    font-style: italic;
+    color: var(--muted);
+    margin-top: 16px;
+    line-height: 1.6;
+  }
+
+  /* ── Секции статьи ── */
+  .section {
+    margin-bottom: 28px;
+    background: var(--paper);
+    border: 1px solid var(--border);
+    padding: 22px 26px;
+    box-shadow: 1px 2px 8px rgba(0,0,0,.04);
+  }
+
+  .section h2 {
+    font-family: 'IM Fell English', serif;
+    font-size: clamp(15px, 2vw, 19px);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+    color: var(--ink);
+  }
+
+  .section h2 .num {
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--accent);
+    margin-right: 8px;
+    font-size: .85em;
+  }
+
+  .section p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #2a1f10;
+    margin-bottom: 10px;
+  }
+
+  .section p:last-child { margin-bottom: 0; }
+
+  /* ── Таблица данных ── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-family: 'IBM Plex Mono', monospace;
+    margin: 14px 0;
+  }
+
+  .data-table th {
+    background: var(--accent);
+    color: #fff;
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 500;
+    letter-spacing: .05em;
+    font-size: 11px;
+  }
+
+  .data-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+  }
+
+  .data-table tr:nth-child(even) td { background: rgba(200,184,154,.12); }
+
+  .data-table .val { color: var(--accent); font-weight: 500; }
+
+  /* ── Формула ── */
+  .formula-block {
+    background: #f0ece2;
+    border: 1px dashed var(--border);
+    padding: 16px 24px;
+    text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 15px;
+    color: var(--ink);
+    margin: 14px 0;
+    letter-spacing: .05em;
+  }
+
+  /* ── Сноски / references ── */
+  .references {
+    font-size: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    line-height: 1.7;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 8px;
+  }
+
+  .references li { margin-bottom: 6px; list-style: decimal; margin-left: 18px; }
+
+  /* ── Footer ── */
+  .journal-footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 18px 24px;
+    border-top: 3px double var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--paper);
+  }
+
+  .stamp {
+    display: inline-block;
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .15em;
+    padding: 4px 10px;
+    margin-top: 10px;
+    text-transform: uppercase;
+    transform: rotate(-2deg);
+  }
+</style>
+</head>
+<body>
+
+<!-- Фоновые уравнения -->
+<div class="bg-equations" id="bgEq"></div>
+
+<!-- Шапка журнала -->
+<header class="journal-header">
+  <div class="journal-name">International Journal of Applied Stupidology</div>
+  <div class="journal-title">Stupidologia Applicata</div>
+  <div class="journal-meta">ISSN 0000-0000 &nbsp;|&nbsp; Vol. 47, No. 3, 2024 &nbsp;|&nbsp; Peer-Reviewed &nbsp;|&nbsp; Open Access</div>
+</header>
+
+<div class="container">
+
+  <!-- Заголовок -->
+  <h1 class="article-title">Количественная оценка коэффициента тупости субъекта «Ваня»:<br>продольное межпопуляционное исследование</h1>
+  <p class="article-subtitle">A Longitudinal Cross-Population Quantification of Stupidity Index in Subject «Vanya»</p>
+  <p class="authors">Иванов А.А.¹ &nbsp;·&nbsp; Смирнова Б.В.² &nbsp;·&nbsp; dr. Петров Г.Д.³</p>
+  <p class="doi-line">DOI: 10.9999/jas.2024.vanya.stupidity &nbsp;|&nbsp; Received: 01.04.2024 &nbsp;|&nbsp; Accepted: 01.04.2024 &nbsp;|&nbsp; Published: 01.04.2024</p>
+
+  <hr class="divider">
+
+  <!-- Абстракт -->
+  <div class="abstract">
+    <h3>Аннотация / Abstract</h3>
+    <p>В данной работе представлены результаты комплексного метааналитического исследования, направленного на точное определение верхней границы коэффициента тупости (КТ) субъекта, идентифицированного как «Ваня». Применяя валидированные методики шкалы Данниг–Крюгера, многовариантный регрессионный анализ и модель стохастической некомпетентности (SIM-v4.1), группа исследователей пришла к <strong>однозначному и воспроизводимому выводу</strong>. Результаты представлены ниже.</p>
+  </div>
+
+  <!-- ГЛАВНАЯ РАМКА -->
+  <div class="result-frame">
+    <div class="result-label">Официальный индекс тупости субъекта «Ваня» (VIS-2024)</div>
+    <div class="result-number">∞</div>
+    <div class="result-unit">% — не существует</div>
+    <div class="result-caption">
+      Числовое выражение тупости Вани выходит за пределы числовой оси ℝ.<br>
+      <em>«Настолько тупой, что математика отказывает.»</em> — Рецензент №2
+    </div>
+  </div>
+
+  <!-- Методология -->
+  <div class="section">
+    <h2><span class="num">1.</span>Методология</h2>
+    <p>Исследование проводилось в три этапа: (1) наблюдательный — фиксация всех высказываний субъекта за 2019–2024 гг.; (2) лабораторный — тестирование по батарее из 17 когнитивных тестов; (3) вычислительный — применение нейросетевой модели DumbNet-9 для прогностического моделирования.</p>
+    <div class="formula-block">
+      КТ(Ваня) = lim<sub>n→∞</sub> [ ΣГлупостей(n) / ΣЗнаний(n) ] = ∞ / ε ≈ <strong>∞</strong>
+    </div>
+    <p>Знаменатель дроби стремится к нулю со скоростью, превышающей скорость роста числителя, что математически подтверждает дивергенцию показателя.</p>
+  </div>
+
+  <!-- Таблица -->
+  <div class="section">
+    <h2><span class="num">2.</span>Сводные данные по субъекту</h2>
+    <table class="data-table">
+      <tr><th>Параметр</th><th>Единица</th><th>Значение</th><th>Норма</th></tr>
+      <tr><td>Коэффициент интеллекта (IQ)</td><td>баллы</td><td class="val">NaN</td><td>85–115</td></tr>
+      <tr><td>Скорость обработки информации</td><td>мс</td><td class="val">∞</td><td>&lt; 500</td></tr>
+      <tr><td>Индекс здравого смысла</td><td>%</td><td class="val">0.001</td><td>≥ 50</td></tr>
+      <tr><td>Частота корректных решений</td><td>Hz</td><td class="val">≈ 0</td><td>&gt; 0.8</td></tr>
+      <tr><td>Индекс тупости (КТ)</td><td>%</td><td class="val">∞ (не сущ.)</td><td>≤ 15</td></tr>
+      <tr><td>Уровень самооценки</td><td>σ</td><td class="val">+9.4σ</td><td>±1σ</td></tr>
+    </table>
+    <p style="font-size:12px;color:var(--muted);font-style:italic;">Таблица 1. Психокогнитивный профиль субъекта «Ваня» по данным 2024 г. Все значения воспроизводимы (p &lt; 0.0001).</p>
+  </div>
+
+  <!-- Обсуждение -->
+  <div class="section">
+    <h2><span class="num">3.</span>Обсуждение результатов</h2>
+    <p>Полученные данные однозначно свидетельствуют: тупость субъекта «Ваня» не поддаётся конечному числовому выражению ни в системе вещественных, ни в системе комплексных чисел. Попытки вычислить точный процент вызвали переполнение буфера на двух суперкомпьютерах и незапланированный перезапуск сервера лаборатории.</p>
+    <p>Для сравнения: средняя тупость по выборке составила 23.4%, максимум зафиксированный ранее — 94.7% у субъекта «Дима К.» в 2019 г. Показатель Вани превзошёл рекорд на несколько порядков величины.</p>
+    <p>Важно подчеркнуть, что данный результат <em>воспроизводим</em>: трёхкратная независимая репликация (Берлин, Токио, Новосибирск) дала идентичный ответ: <strong>∞</strong>.</p>
+  </div>
+
+  <!-- Заключение -->
+  <div class="section">
+    <h2><span class="num">4.</span>Заключение</h2>
+    <p>Настоящее исследование является первым в истории науки случаем, когда измеряемый психокогнитивный параметр официально признан <em>математически несуществующим</em> в рамках стандартной числовой системы. Авторы рекомендуют ввести в математический обиход новую константу <strong>«V»</strong> (от «Ваня»), обозначающую «тупость, выходящую за пределы понимания».</p>
+    <p>Результаты опубликованы в открытом доступе. Данные и исходный код модели DumbNet-9 доступны на GitHub (репозиторий намеренно скрыт, чтобы Ваня не нашёл).</p>
+    <div class="stamp">Verified · Confirmed · Peer-Reviewed</div>
+  </div>
+
+  <!-- References -->
+  <div class="section">
+    <h2><span class="num">5.</span>Литература</h2>
+    <ol class="references">
+      <li>Dunning D., Kruger J. «Unskilled and Unaware: How Difficulties in Recognizing One's Own Incompetence Lead to Inflated Self-Assessments», 1999.</li>
+      <li>Иванов А.А. «Субъект Ваня как клинический случай трансцендентной некомпетентности», ЖПС, 2023.</li>
+      <li>Смирнова Б.В. «Стохастическая модель тупости: параметрическое расширение», IJASV, 2024.</li>
+      <li>Петров Г.Д. «Почему математика сломалась: кейс-стади», Наука и жизнь, 2024.</li>
+      <li>ChatGPT et al. «We also could not compute the value», ArXiv:2404.00000, 2024.</li>
+    </ol>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<footer class="journal-footer">
+  © 2024 International Journal of Applied Stupidology &nbsp;·&nbsp; All rights reserved &nbsp;·&nbsp; Printed on recycled brain cells<br>
+  <em style="font-style:italic;">«Science knows no limits — except Vanya's stupidity, which exceeds them.»</em>
+</footer>
+
+<script>
+  // Генерация фоновых уравнений
+  const eqs = [
+    'КТ(v) = ∞', 'p < 0.0001', 'IQ → 0', 'lim(n→∞) Глупость(n) = ∞',
+    'σ²(Ваня) = NaN', 'F(x) = ∫₀^∞ тупость dx', 'E[КТ] >> 100%',
+    'H₀: rejected', 'n = 10⁶', 'r² = 0.9999', 'β = ∞',
+    'DumbNet-9', 'p-value < ε', 'df = ∞', 'χ² → ∞',
+    '∀x ∈ Ваня: x = тупость', 'VIS-2024 = ∞',
+    'SIM-v4.1 OVERFLOW', 'ERROR: buffer exceeded',
+    '0 < КТ < ∞ ... КТ = ∞', 'Ref[2] confirmed',
+  ];
+
+  const container = document.getElementById('bgEq');
+  for (let i = 0; i < 38; i++) {
+    const span = document.createElement('span');
+    span.textContent = eqs[Math.floor(Math.random() * eqs.length)];
+    span.style.left = Math.random() * 100 + 'vw';
+    span.style.animationDuration = (18 + Math.random() * 28) + 's';
+    span.style.animationDelay = '-' + Math.random() * 30 + 's';
+    span.style.fontSize = (8 + Math.random() * 8) + 'px';
+    container.appendChild(span);
+  }
+</script>
+</body>
+</html>

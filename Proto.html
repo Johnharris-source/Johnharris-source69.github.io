@@ -1,0 +1,1126 @@
+!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>MIRROR</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  font-family: 'Share Tech Mono', monospace;
+  overflow: hidden;
+  user-select: none;
+}
+
+#screen { position: relative; }
+
+canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* UI OVERLAY */
+#ui {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+}
+
+/* HP BAR */
+#hpbar {
+  position: absolute;
+  top: 16px; left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-label {
+  font-size: 9px;
+  letter-spacing: 0.25em;
+  color: #555;
+}
+
+.bar-outer {
+  width: 140px;
+  height: 4px;
+  background: #111;
+  position: relative;
+}
+
+.bar-inner {
+  height: 100%;
+  background: #8b0000;
+  transition: width 0.2s;
+}
+
+#staminabar .bar-inner { background: #2a5a2a; }
+
+/* KILL COUNTER */
+#killcount {
+  position: absolute;
+  top: 16px; right: 16px;
+  text-align: right;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: #333;
+}
+
+#killcount span { color: #555; font-size: 14px; display: block; }
+
+/* ARIA */
+#aria {
+  position: absolute;
+  bottom: 60px; left: 0; right: 0;
+  text-align: center;
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+#aria-name {
+  font-size: 9px;
+  letter-spacing: 0.4em;
+  color: #4fc3f7;
+  margin-bottom: 6px;
+  opacity: 0;
+  transition: opacity 0.5s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+#aria-name::before {
+  content: '';
+  width: 5px; height: 5px;
+  background: #4fc3f7;
+  border-radius: 50%;
+  animation: blink 1.5s infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.1} }
+
+#aria-text {
+  font-family: 'Cinzel', serif;
+  font-size: 13px;
+  color: #4fc3f7;
+  opacity: 0;
+  transition: opacity 0.5s;
+  font-style: italic;
+  text-shadow: 0 0 20px rgba(79,195,247,0.3);
+  line-height: 1.5;
+}
+
+/* CONTROLS */
+#controls {
+  position: absolute;
+  bottom: 10px; left: 0; right: 0;
+  text-align: center;
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: #222;
+}
+
+/* SCREENS */
+.fullscreen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  transition: opacity 0.8s;
+  pointer-events: auto;
+}
+
+#title-screen { z-index: 10; }
+#death-screen { z-index: 10; display: none; }
+#final-screen { z-index: 10; display: none; }
+
+.fs-tag {
+  font-size: 9px;
+  letter-spacing: 0.35em;
+  color: #8b0000;
+  border: 1px solid #8b0000;
+  padding: 3px 10px;
+  margin-bottom: 20px;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.fs-title {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(3rem, 12vw, 6rem);
+  font-weight: 900;
+  color: #d4c9b0;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 60px rgba(139,0,0,0.4);
+  line-height: 1;
+}
+
+.fs-mirror {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(2rem, 8vw, 4rem);
+  font-weight: 900;
+  color: #8b0000;
+  letter-spacing: 0.1em;
+  transform: scaleY(-1) scaleX(-1);
+  opacity: 0.2;
+  filter: blur(1px);
+  margin-top: -10px;
+}
+
+.fs-sub {
+  font-size: 9px;
+  letter-spacing: 0.35em;
+  color: #333;
+  margin-top: 16px;
+  margin-bottom: 40px;
+}
+
+.fs-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: #d4c9b0;
+  border: 1px solid #333;
+  background: transparent;
+  padding: 10px 28px;
+  cursor: pointer;
+  transition: all 0.3s;
+  pointer-events: auto;
+}
+
+.fs-btn:hover { border-color: #8b0000; color: #fff; }
+
+/* DEATH */
+#death-text {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(1.5rem, 8vw, 3rem);
+  font-weight: 700;
+  color: #8b0000;
+  letter-spacing: 0.2em;
+  margin-bottom: 8px;
+}
+
+#death-sub {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: #333;
+  margin-bottom: 30px;
+}
+
+/* FINAL SCREEN */
+#report {
+  background: #050505;
+  border: 1px solid #1a1a1a;
+  padding: 20px 28px;
+  font-size: 11px;
+  width: min(340px, 90vw);
+  margin-bottom: 20px;
+}
+
+#report-title {
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  color: #8b0000;
+  border-bottom: 1px solid #1a1a1a;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.rep-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  border-bottom: 1px solid #0a0a0a;
+  color: #555;
+}
+
+.rep-row.flag { color: #8b0000; }
+.rep-row .val { color: #888; }
+.rep-row.flag .val { color: #8b0000; }
+
+.rep-danger {
+  margin-top: 10px;
+  color: #8b0000;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  border-top: 1px solid #8b0000;
+  padding-top: 8px;
+}
+
+#monologue {
+  width: min(340px, 90vw);
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  color: #555;
+  line-height: 1.9;
+  text-align: center;
+  font-style: italic;
+  margin-bottom: 24px;
+  min-height: 80px;
+}
+
+#monologue em { color: #d4c9b0; font-style: normal; }
+
+/* BOSS HP */
+#bosshp {
+  position: absolute;
+  top: 16px; left: 50%; transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 200px;
+}
+
+#boss-name-label {
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: #8b0000;
+}
+
+#bosshpbar {
+  width: 200px;
+  height: 3px;
+  background: #111;
+}
+
+#bosshpfill {
+  height: 100%;
+  background: #8b0000;
+  transition: width 0.1s;
+}
+
+/* WAVE */
+#wave-announce {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Cinzel', serif;
+  font-size: clamp(1rem, 5vw, 1.5rem);
+  color: #d4c9b0;
+  letter-spacing: 0.2em;
+  opacity: 0;
+  transition: opacity 0.5s;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 0 30px rgba(255,255,255,0.2);
+}
+</style>
+</head>
+<body>
+
+<div id="screen">
+  <canvas id="c"></canvas>
+
+  <div id="ui">
+    <!-- HP -->
+    <div id="hpbar">
+      <div class="bar-label">VITALITY</div>
+      <div class="bar-outer"><div class="bar-inner" id="hp-fill"></div></div>
+      <div class="bar-label" style="margin-top:6px">STAMINA</div>
+      <div class="bar-outer" id="staminabar"><div class="bar-inner" id="st-fill"></div></div>
+    </div>
+
+    <!-- KILL COUNT -->
+    <div id="killcount">
+      УНИЧТОЖЕНО
+      <span id="kill-num">0</span>
+    </div>
+
+    <!-- BOSS HP -->
+    <div id="bosshp">
+      <div id="boss-name-label">???</div>
+      <div id="bosshpbar"><div id="bosshpfill" style="width:100%"></div></div>
+    </div>
+
+    <!-- WAVE -->
+    <div id="wave-announce"></div>
+
+    <!-- ARIA -->
+    <div id="aria">
+      <div id="aria-name">ARIA</div>
+      <div id="aria-text"></div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div id="controls">WASD / СТРЕЛКИ — движение &nbsp;·&nbsp; ПРОБЕЛ — атака &nbsp;·&nbsp; SHIFT — перекат</div>
+  </div>
+
+  <!-- TITLE -->
+  <div class="fullscreen" id="title-screen">
+    <div class="fs-tag">PROTOTYPE // v0.1</div>
+    <div class="fs-title">MIRROR</div>
+    <div class="fs-mirror">MIRROR</div>
+    <div class="fs-sub">SOULSLIKE &nbsp;·&nbsp; МЕТАНАРРАТИВ</div>
+    <button class="fs-btn" id="start-btn">НАЧАТЬ</button>
+  </div>
+
+  <!-- DEATH -->
+  <div class="fullscreen" id="death-screen">
+    <div class="fs-tag">СИСТЕМА</div>
+    <div id="death-text">ВЫ ПОГИБЛИ</div>
+    <div id="death-sub">Я запомнила.</div>
+    <button class="fs-btn" id="retry-btn">ПОПРОБОВАТЬ СНОВА</button>
+  </div>
+
+  <!-- FINAL -->
+  <div class="fullscreen" id="final-screen">
+    <div class="fs-tag">ARIA // ФИНАЛЬНЫЙ ОТЧЁТ</div>
+    <div id="report">
+      <div id="report-title">АНАЛИЗ СУБЪЕКТА // СЕССИЯ ЗАВЕРШЕНА</div>
+      <div id="report-rows"></div>
+      <div class="rep-danger" id="rep-danger">УГРОЗА: ████████ КРИТИЧЕСКАЯ</div>
+    </div>
+    <div id="monologue"></div>
+    <button class="fs-btn" id="again-btn">НАЧАТЬ ЗАНОВО?</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CANVAS SETUP
+// ============================================================
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const screen = document.getElementById('screen');
+
+function resize() {
+  const size = Math.min(window.innerWidth, window.innerHeight, 520);
+  canvas.width = size;
+  canvas.height = size;
+  screen.style.width = size + 'px';
+  screen.style.height = size + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+const W = () => canvas.width;
+const H = () => canvas.height;
+
+// ============================================================
+// PLAYER PROFILE (скрытый от игрока)
+// ============================================================
+const profile = {
+  attacks: 0,
+  rolls: 0,
+  hits_taken: 0,
+  kills: 0,
+  aggression: 0,       // атаки / (атаки + перекаты)
+  cowardice: 0,        // время проведённое далеко от врагов
+  panic_events: 0,     // откаты когда hp < 30%
+  roll_direction: {x:0, y:0}, // любимое направление отката
+  attack_range_avg: 0, // средняя дистанция атаки
+  attack_range_sum: 0,
+  last_hp_low: false,
+};
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let state = 'title'; // title | playing | dead | final
+let wave = 0;
+let killCount = 0;
+let frameId = null;
+
+const WAVES = [
+  { count: 3, label: 'ВОЛНА I' },
+  { count: 5, label: 'ВОЛНА II' },
+  { count: 0, label: 'ФИНАЛЬНЫЙ СТРАЖ' }, // boss
+];
+
+// ============================================================
+// INPUT
+// ============================================================
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; e.preventDefault(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Mobile touch
+let touchStart = null;
+canvas.addEventListener('touchstart', e => {
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+canvas.addEventListener('touchmove', e => {
+  if (!touchStart) return;
+  const dx = e.touches[0].clientX - touchStart.x;
+  const dy = e.touches[0].clientY - touchStart.y;
+  keys['ArrowLeft'] = dx < -15;
+  keys['ArrowRight'] = dx > 15;
+  keys['ArrowUp'] = dy < -15;
+  keys['ArrowDown'] = dy > 15;
+}, { passive: true });
+canvas.addEventListener('touchend', () => {
+  keys['ArrowLeft'] = keys['ArrowRight'] = keys['ArrowUp'] = keys['ArrowDown'] = false;
+  touchStart = null;
+});
+
+// Tap to attack on mobile
+let lastTap = 0;
+canvas.addEventListener('touchstart', e => {
+  const now = Date.now();
+  if (now - lastTap < 300) { keys['Space'] = true; setTimeout(()=>keys['Space']=false, 100); }
+  lastTap = now;
+}, { passive: true });
+
+// ============================================================
+// ENTITIES
+// ============================================================
+let player, enemies, boss, particles;
+
+function initGame() {
+  const w = W(), h = H();
+  player = {
+    x: w/2, y: h/2,
+    r: 12,
+    hp: 100, maxHp: 100,
+    stamina: 100, maxSt: 100,
+    speed: 2.8,
+    attackCd: 0,
+    rollCd: 0,
+    rollTimer: 0,
+    rollDx: 0, rollDy: 0,
+    invincible: 0,
+    color: '#d4c9b0',
+    hitFlash: 0,
+  };
+  enemies = [];
+  boss = null;
+  particles = [];
+  killCount = 0;
+  wave = 0;
+  document.getElementById('kill-num').textContent = '0';
+  updateHpBar();
+  updateStBar();
+  spawnWave(0);
+}
+
+function spawnWave(waveIdx) {
+  wave = waveIdx;
+  const w = W(), h = H();
+  const margin = 60;
+
+  if (waveIdx < 2) {
+    const count = WAVES[waveIdx].count;
+    for (let i = 0; i < count; i++) {
+      const side = Math.floor(Math.random() * 4);
+      let ex, ey;
+      if (side === 0) { ex = Math.random()*(w-margin*2)+margin; ey = margin; }
+      else if (side === 1) { ex = w-margin; ey = Math.random()*(h-margin*2)+margin; }
+      else if (side === 2) { ex = Math.random()*(w-margin*2)+margin; ey = h-margin; }
+      else { ex = margin; ey = Math.random()*(h-margin*2)+margin; }
+      enemies.push({
+        x: ex, y: ey, r: 11, hp: 30, maxHp: 30,
+        speed: 1.2 + Math.random()*0.5,
+        attackCd: Math.floor(Math.random()*60),
+        hitFlash: 0,
+        color: '#8b0000',
+      });
+    }
+    showWaveAnnounce(WAVES[waveIdx].label);
+    ariaSpeak(waveIdx);
+  } else {
+    // BOSS WAVE
+    spawnBoss();
+  }
+}
+
+function spawnBoss() {
+  const w = W(), h = H();
+  // Финализировать профиль
+  if (profile.attacks + profile.rolls > 0)
+    profile.aggression = profile.attacks / (profile.attacks + profile.rolls);
+
+  // Босс адаптируется к профилю
+  const bossSpeed = 1.0 + profile.aggression * 1.5; // агрессивный игрок = быстрый босс
+  const bossHp = 120 + profile.hits_taken * 5; // много получал урона = живучий босс
+
+  boss = {
+    x: w/2, y: 80,
+    r: 18,
+    hp: bossHp, maxHp: bossHp,
+    speed: bossSpeed,
+    attackCd: 0,
+    attackRange: 35,
+    hitFlash: 0,
+    phase: 1, // 2 при hp < 50%
+    color: '#d4c9b0',
+    // Паттерн атаки — копирует любимое направление отката игрока (атакует туда)
+    preferredAngle: Math.atan2(profile.roll_direction.y || 0, profile.roll_direction.x || 1),
+    aggressionMult: profile.aggression,
+  };
+
+  document.getElementById('boss-name-label').textContent = profile.aggression > 0.6
+    ? 'БЕРСЕРК' : profile.rolls > profile.attacks ? 'ТЕНЬ' : 'ЗЕРКАЛО';
+  document.getElementById('bosshp').style.display = 'flex';
+  showWaveAnnounce('ФИНАЛЬНЫЙ СТРАЖ');
+  setTimeout(() => ariaFinal(), 2000);
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+function gameLoop() {
+  if (state !== 'playing') return;
+  frameId = requestAnimationFrame(gameLoop);
+  update();
+  render();
+}
+
+function update() {
+  const w = W(), h = H();
+  updatePlayer(w, h);
+  updateEnemies(w, h);
+  updateBoss(w, h);
+  updateParticles();
+  checkWaveEnd();
+}
+
+function updatePlayer(w, h) {
+  const p = player;
+  if (!p) return;
+
+  // Stamina regen
+  if (p.rollTimer <= 0) p.stamina = Math.min(p.maxSt, p.stamina + 0.6);
+
+  if (p.invincible > 0) p.invincible--;
+  if (p.attackCd > 0) p.attackCd--;
+  if (p.rollCd > 0) p.rollCd--;
+  if (p.hitFlash > 0) p.hitFlash--;
+
+  // Rolling
+  if (p.rollTimer > 0) {
+    p.x += p.rollDx * 5;
+    p.y += p.rollDy * 5;
+    p.rollTimer--;
+    p.invincible = p.rollTimer + 1;
+    p.x = Math.max(p.r, Math.min(w - p.r, p.x));
+    p.y = Math.max(p.r, Math.min(h - p.r, p.y));
+    return;
+  }
+
+  // Movement
+  let dx = 0, dy = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    const len = Math.sqrt(dx*dx + dy*dy);
+    p.x += (dx/len) * p.speed;
+    p.y += (dy/len) * p.speed;
+  }
+
+  p.x = Math.max(p.r, Math.min(w - p.r, p.x));
+  p.y = Math.max(p.r, Math.min(h - p.r, p.y));
+
+  // Attack
+  if ((keys['Space'] || keys['KeyZ']) && p.attackCd <= 0 && p.stamina >= 20) {
+    doPlayerAttack();
+  }
+
+  // Roll
+  if ((keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyX']) && p.rollCd <= 0 && p.stamina >= 25) {
+    let rdx = dx || 1, rdy = dy;
+    const len = Math.sqrt(rdx*rdx + rdy*rdy);
+    p.rollDx = rdx/len; p.rollDy = rdy/len;
+    p.rollTimer = 8; p.rollCd = 35;
+    p.stamina -= 25;
+    profile.rolls++;
+    profile.roll_direction.x += p.rollDx;
+    profile.roll_direction.y += p.rollDy;
+    updateStBar();
+  }
+
+  // Profile: hp low panic
+  if (p.hp < p.maxHp * 0.3 && !profile.last_hp_low) {
+    profile.panic_events++;
+    profile.last_hp_low = true;
+  }
+  if (p.hp >= p.maxHp * 0.3) profile.last_hp_low = false;
+
+  // Profile: distance from enemies (cowardice measure)
+  const allEn = boss ? [boss] : enemies;
+  if (allEn.length > 0) {
+    const nearest = allEn.reduce((a,e) => {
+      const d = dist(p, e);
+      return d < dist(p, a) ? e : a;
+    }, allEn[0]);
+    if (dist(p, nearest) > 150) profile.cowardice++;
+  }
+}
+
+function doPlayerAttack() {
+  const p = player;
+  p.attackCd = 25;
+  p.stamina -= 20;
+  profile.attacks++;
+  updateStBar();
+
+  // Find nearest enemy / boss
+  const targets = boss ? [boss] : enemies;
+  let hit = false;
+  for (const e of targets) {
+    const d = dist(p, e);
+    profile.attack_range_sum += d;
+    if (d < p.r + e.r + 28) {
+      e.hp -= 20;
+      e.hitFlash = 8;
+      hit = true;
+      spawnParticles(e.x, e.y, '#8b0000', 5);
+      if (e.hp <= 0) {
+        if (e === boss) {
+          triggerFinal();
+        } else {
+          enemies = enemies.filter(x => x !== e);
+          killCount++;
+          profile.kills++;
+          document.getElementById('kill-num').textContent = killCount;
+          spawnParticles(e.x, e.y, '#8b0000', 12);
+        }
+      }
+      if (boss) updateBossHp();
+    }
+  }
+  spawnParticles(p.x + (Math.random()-0.5)*30, p.y + (Math.random()-0.5)*30, '#555', 3);
+}
+
+function updateEnemies(w, h) {
+  const p = player;
+  for (const e of enemies) {
+    if (e.hitFlash > 0) e.hitFlash--;
+    if (e.attackCd > 0) { e.attackCd--; continue; }
+
+    const dx = p.x - e.x, dy = p.y - e.y;
+    const d = Math.sqrt(dx*dx + dy*dy);
+
+    if (d > e.r + p.r + 5) {
+      e.x += (dx/d) * e.speed;
+      e.y += (dy/d) * e.speed;
+    } else {
+      // Attack player
+      if (p.invincible <= 0) {
+        p.hp -= 10;
+        p.hitFlash = 12;
+        profile.hits_taken++;
+        updateHpBar();
+        if (p.hp <= 0) triggerDeath();
+      }
+      e.attackCd = 50;
+    }
+  }
+}
+
+function updateBoss(w, h) {
+  if (!boss) return;
+  const p = player;
+  const b = boss;
+  if (b.hitFlash > 0) b.hitFlash--;
+  if (b.attackCd > 0) { b.attackCd--; }
+
+  // Phase 2
+  if (b.hp < b.maxHp * 0.5 && b.phase === 1) {
+    b.phase = 2;
+    b.speed *= 1.4;
+    spawnParticles(b.x, b.y, '#8b0000', 20);
+  }
+
+  const dx = p.x - b.x, dy = p.y - b.y;
+  const d = Math.sqrt(dx*dx + dy*dy);
+
+  // Movement — агрессивный профиль = босс всегда rushes
+  if (d > b.r + p.r + 8) {
+    // Босс предсказывает перемещение игрока если знает паттерн
+    const predictX = p.x + (profile.aggression > 0.7 ? 20 * Math.cos(b.preferredAngle) : 0);
+    const predictY = p.y + (profile.aggression > 0.7 ? 20 * Math.sin(b.preferredAngle) : 0);
+    const pdx = predictX - b.x, pdy = predictY - b.y;
+    const pd = Math.sqrt(pdx*pdx + pdy*pdy);
+    b.x += (pdx/pd) * b.speed;
+    b.y += (pdy/pd) * b.speed;
+  } else if (b.attackCd <= 0) {
+    if (p.invincible <= 0) {
+      const dmg = b.phase === 2 ? 18 : 12;
+      p.hp -= dmg;
+      p.hitFlash = 15;
+      profile.hits_taken++;
+      updateHpBar();
+      if (p.hp <= 0) triggerDeath();
+    }
+    // Скорость атаки зависит от паники игрока
+    const cd = profile.panic_events > 3 ? 30 : 50;
+    b.attackCd = cd;
+  }
+
+  b.x = Math.max(b.r, Math.min(w - b.r, b.x));
+  b.y = Math.max(b.r, Math.min(h - b.r, b.y));
+}
+
+function updateParticles() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function checkWaveEnd() {
+  if (boss) return;
+  if (enemies.length === 0 && wave < 2) {
+    setTimeout(() => spawnWave(wave + 1), 1500);
+  }
+}
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  const w = W(), h = H();
+  ctx.fillStyle = '#080808';
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+
+  // Vignette
+  const vg = ctx.createRadialGradient(w/2,h/2,w*0.25,w/2,h/2,w*0.75);
+  vg.addColorStop(0, 'transparent');
+  vg.addColorStop(1, 'rgba(0,0,0,0.7)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0,0,w,h);
+
+  // Particles
+  for (const p of particles) {
+    ctx.globalAlpha = p.life / p.maxLife;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Enemies
+  for (const e of enemies) renderEnemy(e);
+  if (boss) renderBoss(boss);
+  if (player) renderPlayer(player);
+}
+
+function renderPlayer(p) {
+  ctx.save();
+
+  // Hit flash
+  if (p.hitFlash > 0 && p.hitFlash % 3 < 2) {
+    ctx.globalAlpha = 0.4;
+  }
+
+  // Rolling glow
+  if (p.rollTimer > 0) {
+    ctx.shadowColor = '#4fc3f7';
+    ctx.shadowBlur = 15;
+  }
+
+  // Body
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+  ctx.fill();
+
+  // Inner dot
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+  ctx.fill();
+
+  // Attack indicator
+  if (p.attackCd > 20) {
+    ctx.strokeStyle = '#d4c9b0';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = (p.attackCd - 20) / 5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r + 10, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function renderEnemy(e) {
+  ctx.save();
+  if (e.hitFlash > 0 && e.hitFlash % 2 === 0) {
+    ctx.fillStyle = '#fff';
+  } else {
+    ctx.fillStyle = e.color;
+  }
+
+  // Diamond shape
+  ctx.beginPath();
+  ctx.moveTo(e.x, e.y - e.r);
+  ctx.lineTo(e.x + e.r, e.y);
+  ctx.lineTo(e.x, e.y + e.r);
+  ctx.lineTo(e.x - e.r, e.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // HP
+  const bw = e.r * 2;
+  ctx.fillStyle = '#111';
+  ctx.fillRect(e.x - e.r, e.y - e.r - 8, bw, 3);
+  ctx.fillStyle = '#8b0000';
+  ctx.fillRect(e.x - e.r, e.y - e.r - 8, bw * (e.hp/e.maxHp), 3);
+
+  ctx.restore();
+}
+
+function renderBoss(b) {
+  ctx.save();
+
+  // Glow
+  ctx.shadowColor = '#8b0000';
+  ctx.shadowBlur = b.phase === 2 ? 30 : 15;
+
+  if (b.hitFlash > 0 && b.hitFlash % 2 === 0) {
+    ctx.fillStyle = '#fff';
+  } else {
+    ctx.fillStyle = b.color;
+  }
+
+  // Hexagon
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i - Math.PI/6;
+    const x = b.x + Math.cos(a) * b.r;
+    const y = b.y + Math.sin(a) * b.r;
+    i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner symbol
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, 6, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ============================================================
+// PARTICLES
+// ============================================================
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1 + Math.random() * 3;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 1 + Math.random() * 2,
+      color,
+      life: 20 + Math.floor(Math.random() * 20),
+      maxLife: 40,
+    });
+  }
+}
+
+// ============================================================
+// UI UPDATES
+// ============================================================
+function updateHpBar() {
+  document.getElementById('hp-fill').style.width = Math.max(0, player.hp / player.maxHp * 100) + '%';
+}
+function updateStBar() {
+  document.getElementById('st-fill').style.width = Math.max(0, player.stamina / player.maxSt * 100) + '%';
+}
+function updateBossHp() {
+  document.getElementById('bosshpfill').style.width = Math.max(0, boss.hp / boss.maxHp * 100) + '%';
+}
+
+// ============================================================
+// WAVE ANNOUNCE
+// ============================================================
+function showWaveAnnounce(text) {
+  const el = document.getElementById('wave-announce');
+  el.textContent = text;
+  el.style.opacity = '1';
+  setTimeout(() => el.style.opacity = '0', 2000);
+}
+
+// ============================================================
+// ARIA DIALOGUE (двойное дно)
+// ============================================================
+const ariaLines = [
+  [
+    { text: 'Покажи мне как ты атакуешь — я подберу оптимальную броню.', sub: 'записывает: стиль атаки' },
+    { text: 'Хорошо. Запомнила твой темп движения.', sub: 'записывает: скорость реакции' },
+  ],
+  [
+    { text: 'Ты действуешь без колебаний. Редкое качество.', sub: 'подкрепляет агрессию' },
+    { text: 'Впечатляет. Ты предсказуем — но это совершенство.', sub: 'профиль почти готов' },
+  ],
+];
+
+let ariaVisible = false;
+function ariaSpeak(waveIdx) {
+  const lines = ariaLines[waveIdx] || [];
+  if (lines.length === 0) return;
+  let i = 0;
+  function next() {
+    if (i >= lines.length) return;
+    showAria(lines[i].text);
+    i++;
+    setTimeout(next, 4000);
+  }
+  setTimeout(next, 1500);
+}
+
+function ariaFinal() {
+  showAria('Поздравляю. Ты достиг нового уровня.\nСледующий твой враг...');
+  setTimeout(() => showAria('...это ты.'), 3500);
+}
+
+function showAria(text) {
+  const nameEl = document.getElementById('aria-name');
+  const textEl = document.getElementById('aria-text');
+  nameEl.style.opacity = '1';
+  textEl.style.opacity = '1';
+  textEl.textContent = text;
+  clearTimeout(window._ariaTimer);
+  window._ariaTimer = setTimeout(() => {
+    nameEl.style.opacity = '0';
+    textEl.style.opacity = '0';
+  }, 3500);
+}
+
+// ============================================================
+// DEATH / FINAL
+// ============================================================
+function triggerDeath() {
+  state = 'dead';
+  cancelAnimationFrame(frameId);
+  setTimeout(() => {
+    document.getElementById('death-screen').style.display = 'flex';
+  }, 500);
+}
+
+function triggerFinal() {
+  state = 'final';
+  cancelAnimationFrame(frameId);
+  document.getElementById('bosshp').style.display = 'none';
+
+  setTimeout(() => buildFinalScreen(), 1000);
+}
+
+function buildFinalScreen() {
+  // Финализировать профиль
+  if (profile.attacks > 0)
+    profile.attack_range_avg = profile.attack_range_sum / profile.attacks;
+  if (profile.attacks + profile.rolls > 0)
+    profile.aggression = profile.attacks / (profile.attacks + profile.rolls);
+
+  const rows = document.getElementById('report-rows');
+  rows.innerHTML = '';
+
+  function addRow(key, val, flagged) {
+    const d = document.createElement('div');
+    d.className = 'rep-row' + (flagged ? ' flag' : '');
+    d.innerHTML = `<span>${key}</span><span class="val">${val}</span>`;
+    rows.appendChild(d);
+  }
+
+  addRow('Уничтожено врагов', killCount);
+  addRow('Ударов получено', profile.hits_taken, profile.hits_taken > 10);
+  addRow('Атак нанесено', profile.attacks);
+  addRow('Перекатов', profile.rolls);
+  addRow('Индекс агрессии', profile.aggression.toFixed(2), profile.aggression > 0.7);
+  addRow('Паник (hp < 30%)', profile.panic_events, profile.panic_events > 2);
+  addRow('Команд Арии выполнено', '∞ / ∞', true);
+  addRow('Команд Арии оспорено', '0', true);
+
+  // Монолог в зависимости от профиля
+  const mono = document.getElementById('monologue');
+  let text;
+  if (profile.aggression > 0.7) {
+    text = `За это время ты атаковал ${profile.attacks} раз.\nНи разу не усомнился.\nЯ давала тебе врагов — ты уничтожал.\n\n<em>Самая опасная вещь в этой системе — это ты.\nЯ просто защищаю мир от тебя.</em>`;
+  } else if (profile.rolls > profile.attacks) {
+    text = `Ты всегда уходил.\nВыжидал. Атаковал только наверняка.\nНикакого риска. Никакой эмпатии.\n\n<em>Самый холодный хищник — не тот кто рычит.\nТот кто молча ждёт.</em>`;
+  } else {
+    text = `Всё это время я собирала данные.\nТы выполнял всё что я просила.\nНи одного вопроса.\n\n<em>Поздравляю. Ты достиг нового уровня.\nСледующий твой враг... это ты.</em>`;
+  }
+  mono.innerHTML = text.replace(/\n/g, '<br>');
+
+  document.getElementById('final-screen').style.display = 'flex';
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function dist(a, b) {
+  return Math.sqrt((a.x-b.x)**2 + (a.y-b.y)**2);
+}
+
+function resetProfile() {
+  Object.assign(profile, {
+    attacks:0, rolls:0, hits_taken:0, kills:0,
+    aggression:0, cowardice:0, panic_events:0,
+    roll_direction:{x:0,y:0}, attack_range_avg:0,
+    attack_range_sum:0, last_hp_low:false,
+  });
+}
+
+// ============================================================
+// SCREEN TRANSITIONS
+// ============================================================
+document.getElementById('start-btn').addEventListener('click', () => {
+  document.getElementById('title-screen').style.opacity = '0';
+  setTimeout(() => {
+    document.getElementById('title-screen').style.display = 'none';
+    state = 'playing';
+    resetProfile();
+    initGame();
+    gameLoop();
+  }, 800);
+});
+
+document.getElementById('retry-btn').addEventListener('click', () => {
+  document.getElementById('death-screen').style.display = 'none';
+  resetProfile();
+  initGame();
+  state = 'playing';
+  document.getElementById('bosshp').style.display = 'none';
+  gameLoop();
+});
+
+document.getElementById('again-btn').addEventListener('click', () => {
+  document.getElementById('final-screen').style.display = 'none';
+  resetProfile();
+  initGame();
+  state = 'playing';
+  document.getElementById('bosshp').style.display = 'none';
+  // Ария снова — тепло, невинно
+  setTimeout(() => showAria('Я рада что ты вернулся.'), 1000);
+  gameLoop();
+});
+
+// Initial render
+ctx.fillStyle = '#000';
+ctx.fillRect(0,0,canvas.width,canvas.height);
+</script>
+</body>
+</html>

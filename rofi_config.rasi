@@ -1,0 +1,92 @@
+configuration {
+    modi: "drun,run";
+    show-icons: true;
+    display-drun: " ";
+    drun-display-format: "{name}";
+    font: "JetBrainsMono Nerd Font Bold 11";
+    icon-theme: "Papirus-Dark";
+}
+
+* {
+    bg-color:            #08080a;
+    bg-alt:              #161618;
+    fg-color:            #b0b0b8;
+    accent-color:        #cc2222;
+    border-radius-main:  2px;
+    border-radius-elem:  2px;
+}
+
+window {
+    width: 450px;
+    border: 1px;
+    border-color: @accent-color;
+    border-radius: @border-radius-main;
+    background-color: @bg-color;
+    padding: 15px;
+}
+
+mainbox {
+    background-color: transparent;
+    children: [ inputbar, listview ];
+    spacing: 10px;
+}
+
+inputbar {
+    background-color: @bg-alt;
+    text-color: @fg-color;
+    border-radius: @border-radius-elem;
+    border: 1px;
+    border-color: rgba(100,20,20,0.4);
+    padding: 10px;
+    margin: 0 0 5px 0;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    background-color: transparent;
+    text-color: @accent-color;
+    margin: 0 5px 0 0;
+}
+
+entry {
+    background-color: transparent;
+    text-color: @fg-color;
+    placeholder: "Поиск...";
+    placeholder-color: #444450;
+}
+
+listview {
+    background-color: transparent;
+    columns: 1;
+    lines: 7;
+    spacing: 4px;
+    fixed-height: true;
+}
+
+element {
+    background-color: transparent;
+    text-color: #808088;
+    padding: 8px;
+    border-radius: @border-radius-elem;
+    border: 1px;
+    border-color: transparent;
+}
+
+element selected.normal {
+    background-color: rgba(180,20,20,0.18);
+    border-color: rgba(180,20,20,0.45);
+    text-color: #e0e0e8;
+}
+
+element-icon {
+    size: 24px;
+    background-color: transparent;
+    text-color: inherit;
+    margin: 0 10px 0 0;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    vertical-align: 0.5;
+}

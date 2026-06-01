@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Roguelike Dungeon</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a0f; color: #ccc; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; min-height: 100vh; }
+  h1 { color: #9988ff; margin-bottom: 16px; font-size: 22px; }
+  canvas { display: block; background: #111; border-radius: 8px; border: 1px solid #333; cursor: default; }
+  #ui { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  .stat { background: #1a1a2e; border-radius: 6px; padding: 6px 14px; font-size: 13px; color: #888; }
+  .stat span { font-weight: 500; color: #ddd; }
+  button { background: #1a1a2e; color: #ccc; border: 1px solid #444; border-radius: 6px; padding: 6px 16px; cursor: pointer; font-size: 13px; }
+  button:hover { background: #2a2a4e; }
+  #log { margin-top: 10px; font-size: 13px; color: #888; min-height: 20px; }
+  #controls { margin-top: 6px; font-size: 12px; color: #555; }
+</style>
+</head>
+<body>
+<h1>🌌 Roguelike Dungeon</h1>
+<canvas id="game-canvas" width="680" height="480" tabindex="0"></canvas>
+<div id="ui">
+  <div class="stat">❤️ HP: <span id="hp">20/20</span></div>
+  <div class="stat">⚔️ Атака: <span id="atk">3</span></div>
+  <div class="stat">🏆 Убито: <span id="kills">0</span></div>
+  <div class="stat">🗺️ Уровень: <span id="floor">1</span></div>
+  <button onclick="newGame()">Новая игра</button>
+</div>
+<div id="log">Добро пожаловать в подземелье! Найди лестницу вниз.</div>
+<div id="controls">Управление: WASD или стрелки. Ходи по очереди.</div>
+
+<script>
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const TILE = 20;
+const COLS = 34;
+const ROWS = 24;
+
+const WALL = 1, FLOOR = 2;
+
+let state = {};
+
+function rnd(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+
+function generateMap() {
+  const map = Array.from({length: ROWS}, () => Array(COLS).fill(WALL));
+  const rooms = [];
+
+  for (let i = 0; i < 12; i++) {
+    const w = rnd(4, 9), h = rnd(3, 7);
+    const x = rnd(1, COLS - w - 2), y = rnd(1, ROWS - h - 2);
+    const newRoom = {x, y, w, h, cx: Math.floor(x + w/2), cy: Math.floor(y + h/2)};
+    const overlaps = rooms.some(r =>
+      x < r.x + r.w + 1 && x + w + 1 > r.x && y < r.y + r.h + 1 && y + h + 1 > r.y
+    );
+    if (!overlaps) {
+      for (let ry = y; ry < y + h; ry++)
+        for (let rx = x; rx < x + w; rx++)
+          map[ry][rx] = FLOOR;
+      rooms.push(newRoom);
+    }
+  }
+
+  for (let i = 1; i < rooms.length; i++) {
+    const a = rooms[i-1], b = rooms[i];
+    let cx = a.cx, cy = a.cy;
+    while (cx !== b.cx) { if(map[cy][cx]===WALL) map[cy][cx]=FLOOR; cx += cx<b.cx?1:-1; }
+    while (cy !== b.cy) { if(map[cy][cx]===WALL) map[cy][cx]=FLOOR; cy += cy<b.cy?1:-1; }
+  }
+
+  return {map, rooms};
+}
+
+function spawnEntities(rooms, floor) {
+  const enemies = [];
+  const items = [];
+  for (let i = 1; i < rooms.length; i++) {
+    const r = rooms[i];
+    const count = rnd(1, 2 + Math.floor(floor/2));
+    for (let j = 0; j < count; j++) {
+      const hp = rnd(3, 5 + floor*2);
+      enemies.push({
+        x: rnd(r.x+1, r.x+r.w-2),
+        y: rnd(r.y+1, r.y+r.h-2),
+        hp, maxHp: hp,
+        atk: rnd(1, 2 + floor),
+        symbol: ['👹','👺','💀','🐀','🕷️'][rnd(0,4)],
+        alive: true
+      });
+    }
+    if (Math.random() < 0.5) {
+      items.push({
+        x: rnd(r.x+1, r.x+r.w-2),
+        y: rnd(r.y+1, r.y+r.h-2),
+        type: Math.random() < 0.6 ? 'hp' : 'atk',
+        symbol: Math.random() < 0.6 ? '🍷' : '⚔️'
+      });
+    }
+  }
+  const last = rooms[rooms.length-1];
+  const stairs = {x: last.cx, y: last.cy, symbol: '🔽'};
+  return {enemies, items, stairs};
+}
+
+function newGame() {
+  const {map, rooms} = generateMap();
+  const {enemies, items, stairs} = spawnEntities(rooms, 1);
+  const start = rooms[0];
+  state = {
+    map, rooms, enemies, items, stairs,
+    player: {x: start.cx, y: start.cy, hp: 20, maxHp: 20, atk: 3, kills: 0, floor: 1},
+    fov: new Set(),
+    explored: new Set(),
+    gameOver: false,
+    won: false
+  };
+  computeFOV();
+  render();
+  log('Добро пожаловать в подземелье! Найди лестницу вниз.');
+  updateUI();
+}
+
+function key(x, y) { return x + ',' + y; }
+
+function computeFOV() {
+  state.fov = new Set();
+  const p = state.player;
+  const R = 7;
+  for (let angle = 0; angle < 360; angle += 2) {
+    const rad = angle * Math.PI / 180;
+    let rx = p.x, ry = p.y;
+    for (let d = 0; d < R; d++) {
+      rx += Math.cos(rad); ry += Math.sin(rad);
+      const ix = Math.round(rx), iy = Math.round(ry);
+      if (ix < 0 || ix >= COLS || iy < 0 || iy >= ROWS) break;
+      const k = key(ix, iy);
+      state.fov.add(k);
+      state.explored.add(k);
+      if (state.map[iy][ix] === WALL) break;
+    }
+  }
+}
+
+function log(msg) { document.getElementById('log').textContent = msg; }
+
+function updateUI() {
+  const p = state.player;
+  document.getElementById('hp').textContent = p.hp + '/' + p.maxHp;
+  document.getElementById('atk').textContent = p.atk;
+  document.getElementById('kills').textContent = p.kills;
+  document.getElementById('floor').textContent = p.floor;
+}
+
+function tryMove(dx, dy) {
+  if (state.gameOver || state.won) return;
+  const p = state.player;
+  const nx = p.x + dx, ny = p.y + dy;
+  if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+  if (state.map[ny][nx] === WALL) return;
+
+  const enemy = state.enemies.find(e => e.alive && e.x === nx && e.y === ny);
+  if (enemy) {
+    const dmg = rnd(1, p.atk);
+    enemy.hp -= dmg;
+    let msg = `Атакуешь ${enemy.symbol} на ${dmg} урона.`;
+    if (enemy.hp <= 0) {
+      enemy.alive = false;
+      p.kills++;
+      if (p.kills % 3 === 0) { p.atk++; msg += ' Атака +1!'; }
+      msg += ' Враг повержен!';
+    }
+    log(msg);
+    enemyTurn();
+    computeFOV();
+    render();
+    updateUI();
+    return;
+  }
+
+  p.x = nx; p.y = ny;
+
+  const item = state.items.find(i => i.x === nx && i.y === ny);
+  if (item) {
+    if (item.type === 'hp') { p.hp = Math.min(p.maxHp, p.hp + 5); log('Подобрал 🍷 зелье! +5 HP'); }
+    else { p.atk++; log('Подобрал ⚔️ оружие! Атака +1'); }
+    state.items = state.items.filter(i => i !== item);
+  }
+
+  if (state.stairs.x === nx && state.stairs.y === ny) {
+    p.floor++;
+    p.hp = Math.min(p.maxHp, p.hp + 5);
+    const {map, rooms} = generateMap();
+    const {enemies, items, stairs} = spawnEntities(rooms, p.floor);
+    state.map = map; state.rooms = rooms;
+    state.enemies = enemies; state.items = items; state.stairs = stairs;
+    const s = rooms[0];
+    p.x = s.cx; p.y = s.cy;
+    log(`Уровень ${p.floor}! Глубже в подземелье...`);
+    if (p.floor > 5) { state.won = true; log('🏆 Ты прошёл все уровни! Победа!'); }
+  }
+
+  enemyTurn();
+  computeFOV();
+  render();
+  updateUI();
+}
+
+function enemyTurn() {
+  const p = state.player;
+  state.enemies.filter(e => e.alive).forEach(e => {
+    const k = key(e.x, e.y);
+    if (!state.fov.has(k)) return;
+    const dx = p.x - e.x, dy = p.y - e.y;
+    const dist = Math.abs(dx) + Math.abs(dy);
+    if (dist === 1) {
+      const dmg = rnd(1, e.atk);
+      p.hp -= dmg;
+      if (p.hp <= 0) { p.hp = 0; state.gameOver = true; log('💀 Ты погиб в подземелье...'); }
+    } else if (dist < 8) {
+      const mx = Math.sign(dx), my = Math.sign(dy);
+      const tries = [[mx,0],[0,my],[mx,my],[-mx,0],[0,-my]];
+      for (const [tx, ty] of tries) {
+        const nx2 = e.x + tx, ny2 = e.y + ty;
+        if (nx2 < 0 || nx2 >= COLS || ny2 < 0 || ny2 >= ROWS) continue;
+        if (state.map[ny2][nx2] !== FLOOR) continue;
+        if (state.enemies.some(o => o.alive && o.x === nx2 && o.y === ny2)) continue;
+        if (p.x === nx2 && p.y === ny2) continue;
+        e.x = nx2; e.y = ny2; break;
+      }
+    }
+  });
+}
+
+function render() {
+  ctx.clearRect(0, 0, 680, 480);
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, 680, 480);
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const k = key(x, y);
+      const inFov = state.fov.has(k);
+      const explored = state.explored.has(k);
+      if (!explored) continue;
+      const tile = state.map[y][x];
+      if (tile === WALL) {
+        ctx.fillStyle = inFov ? '#3d3d5c' : '#1f1f30';
+        ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
+        if (inFov) {
+          ctx.fillStyle = '#4a4a70';
+          ctx.fillRect(x*TILE, y*TILE, TILE, 2);
+          ctx.fillRect(x*TILE, y*TILE, 2, TILE);
+        }
+      } else {
+        ctx.fillStyle = inFov ? '#1a1a2e' : '#0f0f1a';
+        ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
+        if (inFov) {
+          ctx.fillStyle = 'rgba(100,100,180,0.05)';
+          ctx.fillRect(x*TILE, y*TILE, TILE, TILE);
+          ctx.strokeStyle = 'rgba(80,80,120,0.2)';
+          ctx.lineWidth = 0.5;
+          ctx.strokeRect(x*TILE+0.5, y*TILE+0.5, TILE-1, TILE-1);
+        }
+      }
+    }
+  }
+
+  ctx.font = `${TILE-2}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const s = state.stairs;
+  if (state.explored.has(key(s.x, s.y))) {
+    ctx.globalAlpha = state.fov.has(key(s.x, s.y)) ? 1 : 0.4;
+    ctx.fillText(s.symbol, s.x*TILE+TILE/2, s.y*TILE+TILE/2);
+    ctx.globalAlpha = 1;
+  }
+
+  state.items.forEach(item => {
+    const k = key(item.x, item.y);
+    if (!state.explored.has(k)) return;
+    ctx.globalAlpha = state.fov.has(k) ? 1 : 0.3;
+    ctx.fillText(item.symbol, item.x*TILE+TILE/2, item.y*TILE+TILE/2);
+    ctx.globalAlpha = 1;
+  });
+
+  state.enemies.filter(e => e.alive).forEach(e => {
+    const k = key(e.x, e.y);
+    if (!state.fov.has(k)) return;
+    ctx.globalAlpha = 1;
+    ctx.fillText(e.symbol, e.x*TILE+TILE/2, e.y*TILE+TILE/2);
+    const barW = TILE - 2;
+    const hpW = Math.max(0, Math.round(barW * e.hp / e.maxHp));
+    ctx.fillStyle = '#600';
+    ctx.fillRect(e.x*TILE+1, e.y*TILE-4, barW, 3);
+    ctx.fillStyle = '#e44';
+    ctx.fillRect(e.x*TILE+1, e.y*TILE-4, hpW, 3);
+  });
+
+  const p = state.player;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(100,120,255,0.15)';
+  ctx.beginPath();
+  ctx.arc(p.x*TILE+TILE/2, p.y*TILE+TILE/2, TILE*6.5, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillText('🧙', p.x*TILE+TILE/2, p.y*TILE+TILE/2);
+
+  if (state.gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, 680, 480);
+    ctx.fillStyle = '#e44';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('💀 Конец игры', 340, 220);
+    ctx.fillStyle = '#aaa';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('Нажми "Новая игра"', 340, 260);
+  }
+  if (state.won) {
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, 680, 480);
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🏆 Победа!', 340, 220);
+    ctx.fillStyle = '#aaa';
+    ctx.font = '16px sans-serif';
+    ctx.fillText(`Убито монстров: ${p.kills}`, 340, 260);
+  }
+}
+
+canvas.addEventListener('keydown', e => {
+  const map = {
+    'ArrowUp':'up','ArrowDown':'down','ArrowLeft':'left','ArrowRight':'right',
+    'w':'up','s':'down','a':'left','d':'right',
+    'W':'up','S':'down','A':'left','D':'right'
+  };
+  const dir = map[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  if (dir==='up') tryMove(0,-1);
+  if (dir==='down') tryMove(0,1);
+  if (dir==='left') tryMove(-1,0);
+  if (dir==='right') tryMove(1,0);
+});
+
+canvas.addEventListener('click', () => canvas.focus());
+newGame();
+canvas.focus();
+</script>
+</body>
+</html>

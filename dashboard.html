@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PILOT: MONSTER</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a0f; color: #00ffff; font-family: monospace; padding: 20px; }
+  h1 { text-align: center; margin-bottom: 20px; font-size: 1.5em; color: #00ffff; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+  .card { background: #0d1117; border: 1px solid #00ffff33; border-radius: 10px; padding: 15px; }
+  .card h3 { color: #888; font-size: 0.8em; margin-bottom: 8px; }
+  .value { font-size: 2em; font-weight: bold; }
+  .bar { background: #1a1a2e; border-radius: 5px; height: 8px; margin-top: 8px; }
+  .bar-fill { height: 100%; border-radius: 5px; background: #00ffff; transition: width 0.5s; }
+  .temps { grid-column: span 2; }
+  .temp-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #ffffff11; }
+  .chat { background: #0d1117; border: 1px solid #00ffff33; border-radius: 10px; padding: 15px; }
+  .messages { height: 300px; overflow-y: auto; margin-bottom: 15px; }
+  .msg { margin-bottom: 10px; line-height: 1.5; }
+  .msg.user { color: #00ffff; }
+  .msg.bot { color: #aaa; }
+  .input-row { display: flex; gap: 10px; }
+  input { flex: 1; background: #1a1a2e; border: 1px solid #00ffff44; color: #fff; padding: 10px; border-radius: 8px; font-family: monospace; }
+  button { background: #00ffff22; border: 1px solid #00ffff; color: #00ffff; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-family: monospace; }
+  button:hover { background: #00ffff44; }
+</style>
+</head>
+<body>
+<h1>◈ PILOT: MONSTER ◈</h1>
+<div class="grid">
+  <div class="card">
+    <h3>CPU</h3>
+    <div class="value" id="cpu">—</div>
+    <div class="bar"><div class="bar-fill" id="cpu-bar" style="width:0%"></div></div>
+  </div>
+  <div class="card">
+    <h3>RAM</h3>
+    <div class="value" id="ram">—</div>
+    <div class="bar"><div class="bar-fill" id="ram-bar" style="width:0%"></div></div>
+  </div>
+  <div class="card">
+    <h3>DISK</h3>
+    <div class="value" id="disk">—</div>
+    <div class="bar"><div class="bar-fill" id="disk-bar" style="width:0%"></div></div>
+  </div>
+  <div class="card">
+    <h3>RAM GiB</h3>
+    <div class="value" id="ram-gb">—</div>
+  </div>
+  <div class="card temps">
+    <h3>TEMPERATURES</h3>
+    <div id="temps">—</div>
+  </div>
+</div>
+<div class="chat">
+  <div class="messages" id="messages"></div>
+  <div class="input-row">
+    <input id="input" placeholder="Спроси у лламы..." onkeydown="if(event.key==='Enter')send()">
+    <button onclick="send()">▶</button>
+  </div>
+</div>
+<script>
+async function updateStats() {
+  const r = await fetch('/api/stats');
+  const d = await r.json();
+  document.getElementById('cpu').textContent = d.cpu + '%';
+  document.getElementById('cpu-bar').style.width = d.cpu + '%';
+  document.getElementById('ram').textContent = d.ram + '%';
+  document.getElementById('ram-bar').style.width = d.ram + '%';
+  document.getElementById('disk').textContent = d.disk + '%';
+  document.getElementById('disk-bar').style.width = d.disk + '%';
+  document.getElementById('ram-gb').textContent = d.ram_used + ' / ' + d.ram_total + ' GB';
+  const temps = Object.entries(d.temps).map(([k,v]) => `<div class="temp-row"><span>${k}</span><span>${v}°C</span></div>`).join('');
+  document.getElementById('temps').innerHTML = temps || 'нет данных';
+}
+
+async function send() {
+  const input = document.getElementById('input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  const messages = document.getElementById('messages');
+  messages.innerHTML += `<div class="msg user">▶ ${msg}</div>`;
+  const botMsg = document.createElement('div');
+  botMsg.className = 'msg bot';
+  botMsg.textContent = '◈ ';
+  messages.appendChild(botMsg);
+  messages.scrollTop = messages.scrollHeight;
+  const r = await fetch('/api/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message: msg})
+  });
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    botMsg.textContent += decoder.decode(value);
+    messages.scrollTop = messages.scrollHeight;
+  }
+}
+
+updateStats();
+setInterval(updateStats, 3000);
+</script>
+</body>
+</html>

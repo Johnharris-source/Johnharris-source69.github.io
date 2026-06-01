@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RADAR / АС-7 ДОЗОР</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --green: #00ff41;
+    --green-dim: #00aa2a;
+    --green-dark: #003a10;
+    --green-faint: rgba(0,255,65,0.07);
+    --bg: #000e03;
+    --amber: #ffb000;
+    --red: #ff2a2a;
+    --scan-color: rgba(0,255,65,0.85);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,65,0.015) 2px,
+      rgba(0,255,65,0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .header {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    color: var(--green-dim);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    gap: 40px;
+    align-items: center;
+  }
+
+  .header .callsign {
+    color: var(--green);
+    font-size: 14px;
+    letter-spacing: 8px;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    margin-right: 6px;
+    animation: blink 1.2s step-end infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  .main-layout {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+
+  /* ── RADAR SCOPE ── */
+  .scope-wrap {
+    position: relative;
+    width: 500px;
+    height: 500px;
+  }
+
+  canvas#radar {
+    display: block;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 2px var(--green-dim),
+      0 0 0 6px #001a07,
+      0 0 0 8px var(--green-dark),
+      0 0 40px rgba(0,255,65,0.25),
+      inset 0 0 60px rgba(0,0,0,0.8);
+    cursor: crosshair;
+  }
+
+  .scope-overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 30% 25%, rgba(0,255,65,0.04) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ── SIDE PANELS ── */
+  .panel {
+    width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panel-box {
+    border: 1px solid var(--green-dark);
+    border-top: 2px solid var(--green-dim);
+    padding: 10px 12px;
+    background: rgba(0,255,65,0.03);
+    position: relative;
+  }
+
+  .panel-box::before {
+    content: '';
+    position: absolute;
+    top: -1px; left: 10px;
+    width: 30px; height: 2px;
+    background: var(--green);
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 8px;
+    letter-spacing: 4px;
+    color: var(--green-dim);
+    margin-bottom: 8px;
+  }
+
+  .data-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    line-height: 1.9;
+    border-bottom: 1px solid rgba(0,255,65,0.08);
+  }
+
+  .data-row:last-child { border-bottom: none; }
+  .data-label { color: var(--green-dim); }
+  .data-val { color: var(--green); }
+  .data-val.amber { color: var(--amber); }
+  .data-val.red { color: var(--red); animation: blink 0.6s step-end infinite; }
+
+  .target-list {
+    max-height: 140px;
+    overflow: hidden;
+    font-size: 10px;
+    line-height: 1.7;
+  }
+
+  .target-entry {
+    display: flex;
+    gap: 6px;
+    padding: 2px 0;
+    border-bottom: 1px solid rgba(0,255,65,0.06);
+    transition: color 0.3s;
+  }
+
+  .target-entry.hostile { color: var(--red); }
+  .target-entry.unknown { color: var(--amber); }
+  .target-entry.friendly { color: var(--green); }
+
+  .t-id { min-width: 36px; font-weight: bold; }
+
+  /* compass strip */
+  .compass {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--green-dim);
+    margin-top: 8px;
+  }
+
+  .compass .heading {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--green);
+    min-width: 50px;
+    text-align: center;
+  }
+
+  /* mode buttons */
+  .mode-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    flex: 1;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    padding: 5px 4px;
+    background: transparent;
+    border: 1px solid var(--green-dark);
+    color: var(--green-dim);
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .btn:hover, .btn.active {
+    background: rgba(0,255,65,0.12);
+    border-color: var(--green);
+    color: var(--green);
+    box-shadow: 0 0 8px rgba(0,255,65,0.3);
+  }
+
+  .footer {
+    margin-top: 14px;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: rgba(0,255,65,0.25);
+    text-align: center;
+  }
+
+  #time-display {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--green);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span><span class="status-dot"></span>АС-7 ДОЗОР</span>
+  <span class="callsign">RADAR</span>
+  <span>РЕЖИМ: <span id="mode-label" style="color:var(--green)">ПОИСК</span></span>
+</div>
+
+<div class="main-layout">
+
+  <!-- LEFT PANEL -->
+  <div class="panel">
+    <div class="panel-box">
+      <div class="panel-title">◈ ПАРАМЕТРЫ</div>
+      <div class="data-row"><span class="data-label">ДАЛЬНОСТЬ</span><span class="data-val" id="range-val">120 КМ</span></div>
+      <div class="data-row"><span class="data-label">АЗИМУТ</span><span class="data-val" id="azimuth-val">000°</span></div>
+      <div class="data-row"><span class="data-label">ЧАСТОТА</span><span class="data-val">9.4 ГГЦ</span></div>
+      <div class="data-row"><span class="data-label">МОЩНОСТЬ</span><span class="data-val">250 КВТ</span></div>
+      <div class="data-row"><span class="data-label">ОБЪЕКТОВ</span><span class="data-val" id="contact-count">0</span></div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">◈ УГРОЗА</div>
+      <div class="data-row"><span class="data-label">СТАТУС</span><span class="data-val" id="threat-status">НОРМА</span></div>
+      <div class="data-row"><span class="data-label">ВРАЖДЕБНЫХ</span><span class="data-val red" id="hostile-count" style="animation:none">0</span></div>
+      <div class="data-row"><span class="data-label">НЕИЗВЕСТНЫХ</span><span class="data-val amber" id="unknown-count">0</span></div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">◈ РЕЖИМ</div>
+      <div class="mode-row">
+        <button class="btn active" onclick="setMode('search',this)">ПОИСК</button>
+        <button class="btn" onclick="setMode('track',this)">СОПРОВОЖД</button>
+      </div>
+      <div class="mode-row" style="margin-top:6px">
+        <button class="btn" onclick="setMode('iff',this)">СВЧ ЗАЩ</button>
+        <button class="btn" onclick="toggleNoise(this)">ШУМ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RADAR SCOPE -->
+  <div style="display:flex;flex-direction:column;align-items:center">
+    <div class="scope-wrap">
+      <canvas id="radar" width="500" height="500"></canvas>
+      <div class="scope-overlay"></div>
+    </div>
+    <div class="compass">
+      <span>С</span>
+      <div class="heading" id="compass-hdg">000</div>
+      <span>°</span>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel">
+    <div class="panel-box">
+      <div class="panel-title">◈ ВРЕМЯ</div>
+      <div style="text-align:center;padding:4px 0">
+        <div id="time-display">--:--:--</div>
+        <div style="font-size:9px;color:var(--green-dim);margin-top:3px;letter-spacing:2px">МСК / UTC+3</div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">◈ КОНТАКТЫ</div>
+      <div class="target-list" id="target-list">
+        <div style="color:rgba(0,255,65,0.3);font-size:10px">-- ПУСТО --</div>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">◈ ДАЛЬНОСТЬ</div>
+      <div class="mode-row">
+        <button class="btn" onclick="setRange(60)">60</button>
+        <button class="btn active" onclick="setRange(120)">120</button>
+        <button class="btn" onclick="setRange(250)">250</button>
+      </div>
+    </div>
+
+    <div class="panel-box">
+      <div class="panel-title">◈ ЖУРНАЛ</div>
+      <div id="log-box" style="font-size:9px;line-height:1.7;color:var(--green-dim);max-height:80px;overflow:hidden"></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">АС-7 ДОЗОР · ВОЕННЫЙ РАДАР · ВЕРСИЯ 2.1 · СОВЕРШЕННО СЕКРЕТНО</div>
+
+<script>
+const canvas = document.getElementById('radar');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const CX = W/2, CY = H/2, R = W/2 - 4;
+
+let scanAngle = 0;
+let currentRange = 120;
+let noiseEnabled = false;
+let currentMode = 'search';
+
+// Targets
+const TYPES = ['ФР-22','МиГ-31','СУ-35','B-52','F-35','Ф-16','А-50','ИЛ-76','БПЛА','Х-101'];
+const targets = [];
+
+function randTarget() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist = 0.15 + Math.random() * 0.78;
+  const roll = Math.random();
+  const type = roll < 0.15 ? 'hostile' : roll < 0.4 ? 'unknown' : 'friendly';
+  return {
+    id: 'Ц' + String(Math.floor(Math.random()*900)+100),
+    type,
+    angle,
+    dist,
+    name: TYPES[Math.floor(Math.random()*TYPES.length)],
+    speed: (200 + Math.random()*800).toFixed(0),
+    alt: (500 + Math.random()*12000).toFixed(0),
+    vx: (Math.random()-0.5)*0.002,
+    vy: (Math.random()-0.5)*0.002,
+    trail: [],
+    visible: false,
+    brightness: 0,
+  };
+}
+
+for(let i=0;i<8;i++) targets.push(randTarget());
+
+// Periodically add/remove
+setInterval(()=>{
+  if(targets.length < 12 && Math.random() < 0.4) {
+    targets.push(randTarget());
+    addLog('НОВЫЙ КОНТАКТ: ' + targets[targets.length-1].id);
+  }
+  if(targets.length > 5 && Math.random() < 0.15) {
+    const idx = Math.floor(Math.random()*targets.length);
+    addLog('ПОТЕРЯ КОНТАКТА: ' + targets[idx].id);
+    targets.splice(idx,1);
+  }
+}, 4000);
+
+const logs = [];
+function addLog(msg) {
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+  logs.unshift(`[${t}] ${msg}`);
+  if(logs.length>8) logs.pop();
+  document.getElementById('log-box').innerHTML = logs.slice(0,5).map(l=>`<div>${l}</div>`).join('');
+}
+
+function drawGrid() {
+  ctx.save();
+  // Rings
+  for(let i=1;i<=4;i++) {
+    const r = (R/4)*i;
+    ctx.beginPath();
+    ctx.arc(CX, CY, r, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(0,180,50,0.18)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // range label
+    ctx.fillStyle = 'rgba(0,180,50,0.45)';
+    ctx.font = '9px Share Tech Mono';
+    ctx.fillText(`${(currentRange/4*i).toFixed(0)}КМ`, CX+4, CY - r + 12);
+  }
+  // Cross lines
+  for(let a=0; a<360; a+=30) {
+    const rad = (a-90) * Math.PI/180;
+    ctx.beginPath();
+    ctx.moveTo(CX, CY);
+    ctx.lineTo(CX + Math.cos(rad)*R, CY + Math.sin(rad)*R);
+    ctx.strokeStyle = a%90===0 ? 'rgba(0,200,60,0.25)' : 'rgba(0,180,50,0.09)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  // Degree labels
+  ctx.fillStyle = 'rgba(0,200,60,0.5)';
+  ctx.font = '8px Share Tech Mono';
+  for(let a=0; a<360; a+=30) {
+    const rad = (a-90)*Math.PI/180;
+    const lx = CX + Math.cos(rad)*(R-16);
+    const ly = CY + Math.sin(rad)*(R-16);
+    ctx.fillText(String(a).padStart(3,'0'), lx-8, ly+3);
+  }
+  ctx.restore();
+}
+
+function drawSweep() {
+  // Trailing glow
+  const grad = ctx.createConicalGradient ? null : null;
+  // Фading sweep trail
+  for(let i=0; i<90; i++) {
+    const trailAngle = scanAngle - (i * Math.PI/180);
+    const alpha = (1 - i/90) * 0.13;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(CX, CY);
+    ctx.arc(CX, CY, R, trailAngle - Math.PI/180, trailAngle);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(0,255,65,${alpha})`;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Main sweep line
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(CX, CY);
+  ctx.lineTo(CX + Math.cos(scanAngle)*R, CY + Math.sin(scanAngle)*R);
+  const lineGrad = ctx.createLinearGradient(CX, CY, CX + Math.cos(scanAngle)*R, CY + Math.sin(scanAngle)*R);
+  lineGrad.addColorStop(0, 'rgba(0,255,65,0.0)');
+  lineGrad.addColorStop(0.4, 'rgba(0,255,65,0.4)');
+  lineGrad.addColorStop(1, 'rgba(0,255,65,1.0)');
+  ctx.strokeStyle = lineGrad;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#00ff41';
+  ctx.shadowBlur = 8;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTargets() {
+  targets.forEach(t => {
+    // Move target
+    t.angle += t.vx;
+    const dx = Math.cos(t.angle + Math.PI/2)*t.vy;
+    const dy = Math.sin(t.angle + Math.PI/2)*t.vy;
+    t.dist = Math.max(0.05, Math.min(0.97, t.dist + (Math.random()-0.5)*0.001));
+
+    const px = CX + Math.cos(t.angle)*t.dist*R;
+    const py = CY + Math.sin(t.angle)*t.dist*R;
+
+    // Check if sweep just passed
+    const normalizedScan = ((scanAngle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+    const normalizedTarget = ((t.angle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+    const diff = (normalizedScan - normalizedTarget + Math.PI*2) % (Math.PI*2);
+    if(diff < 0.06) {
+      t.brightness = 1.0;
+      t.trail.push({x: px, y: py, a: 1.0});
+      if(t.trail.length > 8) t.trail.shift();
+    }
+
+    t.brightness *= 0.985;
+
+    if(t.brightness < 0.01) return;
+
+    const color = t.type === 'hostile' ? `rgba(255,42,42,${t.brightness})` :
+                  t.type === 'unknown' ? `rgba(255,176,0,${t.brightness})` :
+                                         `rgba(0,255,65,${t.brightness})`;
+
+    // Trail
+    t.trail.forEach((tr, i) => {
+      tr.a *= 0.88;
+      const tc = t.type === 'hostile' ? `rgba(255,42,42,${tr.a*0.4})` :
+                 t.type === 'unknown' ? `rgba(255,176,0,${tr.a*0.4})` :
+                                        `rgba(0,255,65,${tr.a*0.4})`;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, 2, 0, Math.PI*2);
+      ctx.fillStyle = tc;
+      ctx.fill();
+    });
+
+    // Dot
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, 4, 0, Math.PI*2);
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.fill();
+
+    // Crosshair for hostile
+    if(t.type === 'hostile') {
+      ctx.strokeStyle = `rgba(255,42,42,${t.brightness*0.8})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(px-8,py); ctx.lineTo(px+8,py); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px,py-8); ctx.lineTo(px,py+8); ctx.stroke();
+    }
+
+    // Label
+    ctx.font = '8px Share Tech Mono';
+    ctx.fillStyle = color;
+    ctx.fillText(t.id, px+6, py-4);
+    ctx.restore();
+  });
+}
+
+function drawNoise() {
+  if(!noiseEnabled) return;
+  const imgData = ctx.createImageData(W, H);
+  for(let i=0;i<imgData.data.length;i+=4){
+    if(Math.random()<0.015){
+      imgData.data[i]=0; imgData.data[i+1]=Math.floor(Math.random()*80);
+      imgData.data[i+2]=0; imgData.data[i+3]=80;
+    }
+  }
+  ctx.putImageData(imgData,0,0);
+}
+
+function drawCenter() {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(CX, CY, 4, 0, Math.PI*2);
+  ctx.fillStyle = 'var(--green)';
+  ctx.shadowColor = '#00ff41';
+  ctx.shadowBlur = 15;
+  ctx.fill();
+  ctx.restore();
+}
+
+function updateUI() {
+  const deg = (((scanAngle * 180/Math.PI) + 90) % 360 + 360) % 360;
+  document.getElementById('azimuth-val').textContent = deg.toFixed(0).padStart(3,'0') + '°';
+  document.getElementById('compass-hdg').textContent = deg.toFixed(0).padStart(3,'0');
+
+  const visible = targets.filter(t=>t.brightness>0.05);
+  document.getElementById('contact-count').textContent = visible.length;
+
+  const hostiles = visible.filter(t=>t.type==='hostile');
+  const unknowns = visible.filter(t=>t.type==='unknown');
+  document.getElementById('hostile-count').textContent = hostiles.length;
+  document.getElementById('unknown-count').textContent = unknowns.length;
+
+  const hEl = document.getElementById('hostile-count');
+  const tEl = document.getElementById('threat-status');
+  if(hostiles.length > 0) {
+    hEl.style.animation = 'blink 0.6s step-end infinite';
+    tEl.textContent = 'УГРОЗА';
+    tEl.className = 'data-val red';
+  } else if(unknowns.length > 0) {
+    tEl.textContent = 'ВНИМАНИЕ';
+    tEl.className = 'data-val amber';
+  } else {
+    hEl.style.animation = 'none';
+    tEl.textContent = 'НОРМА';
+    tEl.className = 'data-val';
+  }
+
+  // Target list
+  const listEl = document.getElementById('target-list');
+  if(visible.length === 0) {
+    listEl.innerHTML = '<div style="color:rgba(0,255,65,0.3);font-size:10px">-- ПУСТО --</div>';
+  } else {
+    listEl.innerHTML = visible.slice(0,8).map(t => {
+      const bearingDeg = (((t.angle*180/Math.PI)+90)%360+360)%360;
+      const distKm = (t.dist * currentRange).toFixed(0);
+      return `<div class="target-entry ${t.type}">
+        <span class="t-id">${t.id}</span>
+        <span>${bearingDeg.toFixed(0).padStart(3,'0')}°</span>
+        <span>${distKm}КМ</span>
+        <span>${t.name}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Time
+  const now = new Date();
+  document.getElementById('time-display').textContent = now.toTimeString().slice(0,8);
+}
+
+function loop() {
+  // Clear with fade
+  ctx.fillStyle = 'rgba(0,14,3,0.35)';
+  ctx.fillRect(0,0,W,H);
+
+  // Clip to circle
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(CX,CY,R,0,Math.PI*2);
+  ctx.clip();
+
+  drawGrid();
+  drawSweep();
+  drawTargets();
+  drawNoise();
+  drawCenter();
+
+  ctx.restore();
+
+  // Advance sweep
+  const speed = currentMode === 'track' ? 0.025 : 0.018;
+  scanAngle += speed;
+  if(scanAngle > Math.PI*2) scanAngle -= Math.PI*2;
+
+  updateUI();
+  requestAnimationFrame(loop);
+}
+
+loop();
+
+// Range buttons
+function setRange(r) {
+  currentRange = r;
+  document.getElementById('range-val').textContent = r + ' КМ';
+  document.querySelectorAll('.panel-box:nth-last-child(2) .btn').forEach(b=>{
+    b.classList.remove('active');
+    if(b.textContent == r) b.classList.add('active');
+  });
+  addLog('ДАЛЬНОСТЬ ИЗМЕНЕНА: ' + r + ' КМ');
+}
+
+function setMode(mode, btn) {
+  currentMode = mode;
+  const labels = {search:'ПОИСК', track:'СОПРОВОЖД', iff:'СВЧ ЗАЩ'};
+  document.getElementById('mode-label').textContent = labels[mode] || mode.toUpperCase();
+  document.querySelectorAll('.mode-row .btn').forEach(b => {
+    if(['ПОИСК','СОПРОВОЖД','СВЧ ЗАЩ'].includes(b.textContent)) b.classList.remove('active');
+  });
+  btn.classList.add('active');
+  addLog('РЕЖИМ: ' + (labels[mode] || mode));
+}
+
+function toggleNoise(btn) {
+  noiseEnabled = !noiseEnabled;
+  btn.classList.toggle('active', noiseEnabled);
+  addLog(noiseEnabled ? 'ШУМ ВКЛЮЧЁН' : 'ШУМ ВЫКЛЮЧЕН');
+}
+
+// Click to mark target
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (W / rect.width);
+  const my = (e.clientY - rect.top) * (H / rect.height);
+  const dx = mx - CX, dy = my - CY;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+  if(dist > R) return;
+
+  targets.forEach(t => {
+    const px = CX + Math.cos(t.angle)*t.dist*R;
+    const py = CY + Math.sin(t.angle)*t.dist*R;
+    const d = Math.sqrt((mx-px)**2+(my-py)**2);
+    if(d < 14 && t.brightness > 0.05) {
+      addLog(`ЗАХВАТ: ${t.id} | ${t.name} | ${t.speed}КМЧ | ${t.alt}М`);
+      t.brightness = 1.0;
+    }
+  });
+});
+
+addLog('СИСТЕМА ИНИЦИАЛИЗИРОВАНА');
+addLog('ПОИСК НАЧАТ');
+</script>
+</body>
+</html>
